@@ -1,0 +1,58 @@
+import { useState } from 'react';
+import { Icon } from './components/ui';
+import type { ProblemRef } from './engine/types';
+import { HomeScreen } from './screens/HomeScreen';
+import { LearnScreen } from './screens/LearnScreen';
+import { PlayScreen } from './screens/PlayScreen';
+import { RecordsScreen } from './screens/RecordsScreen';
+
+type Tab = 'home' | 'learn' | 'records';
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>('home');
+  const [play, setPlay] = useState<{ ref: ProblemRef; n: number } | null>(null);
+  const [focusReview, setFocusReview] = useState(false);
+
+  const start = (ref: ProblemRef) => setPlay({ ref, n: Date.now() });
+
+  if (play) return <PlayScreen key={play.n} initial={play.ref} onExit={() => setPlay(null)} />;
+
+  return (
+    <div className="app">
+      <main className="main">
+        {tab === 'home' && (
+          <HomeScreen
+            onStart={start}
+            onReview={() => {
+              setFocusReview(true);
+              setTab('records');
+            }}
+          />
+        )}
+        {tab === 'learn' && <LearnScreen />}
+        {tab === 'records' && <RecordsScreen onRetry={start} focusReview={focusReview} />}
+      </main>
+      <nav className="tabbar">
+        {(
+          [
+            ['home', 'play', '문제'],
+            ['learn', 'book', '학습'],
+            ['records', 'chart', '기록'],
+          ] as const
+        ).map(([id, icon, label]) => (
+          <button
+            key={id}
+            className={tab === id ? 'on' : ''}
+            onClick={() => {
+              setFocusReview(false);
+              setTab(id);
+            }}
+          >
+            <Icon name={icon} size={22} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
