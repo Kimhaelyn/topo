@@ -528,10 +528,11 @@ const hybrid: Scenario = {
     const rt = b.add('router', 0, y++, '고객 게이트웨이(라우터)');
     b.link(fw, rt, { reason: '사내에서 클라우드로 나가는 트래픽은 방화벽 정책을 거친 뒤, VPN·전용선의 종단점인 고객 게이트웨이(라우터)로 전달됩니다.' });
     onprem.push(fw, rt);
+    if (d !== 'hard') y += 0.45; // breathing room between the on-prem and VPC zones (label + zone title)
 
     const vgw = b.add('vgw', 0, y + (d === 'hard' ? 1 : 0));
     if (d === 'hard') {
-      const dx = b.add('dx', -1.3, y + 0.5);
+      const dx = b.add('dx', -2, y + 0.5); // left of both zones, between them
       b.link(rt, dx);
       b.link(dx, vgw);
       b.link(rt, vgw, {

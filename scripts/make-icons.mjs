@@ -40,9 +40,9 @@ function distSeg(p, a, b) {
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
 function shade(x, y, rounded) {
-  // background gradient #2f6bff -> #5b3df5
+  // background gradient #ff6a9f -> #d63c9a
   const t = (x + y) / 2;
-  let r = 0x2f + (0x5b - 0x2f) * t, g = 0x6b + (0x3d - 0x6b) * t, b = 0xff + (0xf5 - 0xff) * t, a = 255;
+  let r = 0xff + (0xd6 - 0xff) * t, g = 0x6a + (0x3c - 0x6a) * t, b = 0x9f + (0x9a - 0x9f) * t, a = 255;
   if (rounded) {
     const R = 0.22, cx = Math.min(Math.max(x, R), 1 - R), cy = Math.min(Math.max(y, R), 1 - R);
     if (Math.hypot(x - cx, y - cy) > R) a = 0;
@@ -77,5 +77,5 @@ function render(size, rounded = false) {
 writeFileSync('public/apple-touch-icon.png', render(180));
 writeFileSync('public/icon-192.png', render(192));
 writeFileSync('public/icon-512.png', render(512));
-writeFileSync('public/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f6bff"/><stop offset="1" stop-color="#5b3df5"/></linearGradient></defs><rect width="32" height="32" rx="7" fill="url(#g)"/><g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M16 9v7M16 16l-7 6M16 16l7 6"/></g><g fill="#fff"><circle cx="16" cy="9" r="3.2"/><circle cx="9" cy="22.4" r="3.2"/><circle cx="23" cy="22.4" r="3.2"/></g></svg>`);
+writeFileSync('public/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6a9f"/><stop offset="1" stop-color="#d63c9a"/></linearGradient></defs><rect width="32" height="32" rx="7" fill="url(#g)"/><g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M16 9v7M16 16l-7 6M16 16l7 6"/></g><g fill="#fff"><circle cx="16" cy="9" r="3.2"/><circle cx="9" cy="22.4" r="3.2"/><circle cx="23" cy="22.4" r="3.2"/></g></svg>`);
 console.log('icons written');

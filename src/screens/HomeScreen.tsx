@@ -1,8 +1,9 @@
+import type { CSSProperties } from 'react';
 import { DIFF_LABEL, Icon, Segmented } from '../components/ui';
 import { SCENARIOS } from '../engine/generator';
 import { randomSeed } from '../engine/rng';
 import type { Difficulty, ProblemRef } from '../engine/types';
-import { store, streakDays, useStore } from '../store/storage';
+import { store, streakDays, THEMES, useStore } from '../store/storage';
 
 export function HomeScreen({ onStart, onReview }: { onStart(ref: ProblemRef): void; onReview(): void }) {
   const { settings, attempts } = useStore();
@@ -58,6 +59,21 @@ export function HomeScreen({ onStart, onReview }: { onStart(ref: ProblemRef): vo
             { value: 'shuffled', label: '섞기 (실전)' },
           ]}
         />
+        <div className="card-label mt">테마 색상</div>
+        <div className="theme-row">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              className={`theme-dot${settings.theme === t.id ? ' on' : ''}`}
+              style={{ '--sw': t.color } as CSSProperties}
+              onClick={() => store.setSettings({ theme: t.id })}
+              aria-label={`${t.label} 테마`}
+            >
+              <i />
+              {t.label}
+            </button>
+          ))}
+        </div>
       </section>
 
       <button className="btn primary block big" onClick={random}>

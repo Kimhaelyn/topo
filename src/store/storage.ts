@@ -23,7 +23,18 @@ export interface WeakStat {
   wrong: number;
 }
 
+export type Theme = 'pink' | 'blue' | 'purple' | 'mint' | 'peach';
+
+export const THEMES: { id: Theme; label: string; color: string; bg: string }[] = [
+  { id: 'pink', label: '핑크', color: '#e8457f', bg: '#fbf3f6' },
+  { id: 'blue', label: '블루', color: '#2f6bff', bg: '#f4f6fa' },
+  { id: 'purple', label: '퍼플', color: '#7c4dff', bg: '#f6f4fc' },
+  { id: 'mint', label: '민트', color: '#0fa58a', bg: '#f2f8f6' },
+  { id: 'peach', label: '피치', color: '#f0703c', bg: '#fbf5f1' },
+];
+
 export interface Settings {
+  theme: Theme;
   layout: LayoutMode;
   difficulty: Difficulty;
   showLabels: boolean;
@@ -44,7 +55,7 @@ const DEFAULT: StoreData = {
   attempts: [],
   weak: {},
   quiz: { correct: 0, total: 0 },
-  settings: { layout: 'layered', difficulty: 'easy', showLabels: false },
+  settings: { theme: 'pink', layout: 'layered', difficulty: 'easy', showLabels: false },
 };
 
 function load(): StoreData {
@@ -58,7 +69,19 @@ function load(): StoreData {
   }
 }
 
+/** puts the colour theme on <html> so the CSS variables switch */
+function applyTheme(theme: Theme) {
+  if (typeof document === 'undefined') return;
+  const t = THEMES.find((x) => x.id === theme) ?? THEMES[0];
+  document.documentElement.dataset.theme = t.id;
+  const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+    if (m.getAttribute('media')?.includes('light') && !dark) m.setAttribute('content', t.bg);
+  });
+}
+
 let state: StoreData = load();
+applyTheme(state.settings.theme);
 const listeners = new Set<() => void>();
 
 function commit(next: StoreData) {
@@ -86,6 +109,7 @@ export const store = {
 
   setSettings(patch: Partial<Settings>) {
     commit({ ...state, settings: { ...state.settings, ...patch } });
+    if (patch.theme) applyTheme(patch.theme);
   },
 
   /** called on the first grading of a play session */
@@ -119,6 +143,7 @@ export const store = {
     const d = JSON.parse(text) as StoreData;
     if (d.version !== 1 || !Array.isArray(d.attempts)) throw new Error('형식이 올바르지 않습니다.');
     commit({ ...structuredClone(DEFAULT), ...d, settings: { ...DEFAULT.settings, ...d.settings } });
+    applyTheme(state.settings.theme);
   },
 
   reset() {
