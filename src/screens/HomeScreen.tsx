@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { DIFF_LABEL, Icon, Segmented } from '../components/ui';
-import { SCENARIOS } from '../engine/generator';
-import { randomSeed } from '../engine/rng';
+import { freshRef, randomScenarioId, SCENARIOS } from '../engine/generator';
 import type { Difficulty, ProblemRef } from '../engine/types';
 import { store, streakDays, THEMES, useStore } from '../store/storage';
 
@@ -12,8 +11,8 @@ export function HomeScreen({ onStart, onReview }: { onStart(ref: ProblemRef): vo
   const review = new Set(attempts.filter((a) => !a.resolved).map((a) => a.key)).size;
   const streak = streakDays(attempts);
 
-  const start = (scenarioId: string) => onStart({ scenarioId, difficulty: d, seed: randomSeed() });
-  const random = () => start(SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)].id);
+  const start = (scenarioId: string) => onStart(freshRef(scenarioId, d, store.get().recent));
+  const random = () => start(randomScenarioId(store.get().recent));
 
   return (
     <div className="screen">

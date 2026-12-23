@@ -1,10 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board, type BoardEdge } from '../components/Board';
 import { ComponentDetail } from '../components/ComponentDetail';
 import { DIFF_LABEL, Icon, Sheet } from '../components/ui';
-import { generateProblem } from '../engine/generator';
+import { freshRef, generateProblem, problemSignature } from '../engine/generator';
 import { edgeKey, grade, nextMissing, nodesNeedingLinks, typePair, type GradeResult, type UserEdge } from '../engine/grader';
-import { randomSeed } from '../engine/rng';
 import type { ProblemEdge, ProblemRef } from '../engine/types';
 import { store, useStore } from '../store/storage';
 
@@ -19,6 +18,7 @@ interface Props {
 export function PlayScreen({ initial, onExit }: Props) {
   const [ref, setRef] = useState(initial);
   const problem = useMemo(() => generateProblem(ref), [ref]);
+  useEffect(() => store.markSeen(problemSignature(problem)), [problem]);
   const { settings } = useStore();
   const layout = settings.layout;
 
@@ -224,7 +224,7 @@ export function PlayScreen({ initial, onExit }: Props) {
     onExit();
   };
 
-  const newProblem = () => resetSession({ ...ref, seed: randomSeed() });
+  const newProblem = () => resetSession(freshRef(ref.scenarioId, ref.difficulty, store.get().recent));
 
   const progress = `${edges.length} / ${problem.edges.length}`;
 

@@ -1,6 +1,6 @@
 import { getComponent } from '../data/components';
 import { relationFor, type Relation } from '../data/relations';
-import { createRng, type Rng } from './rng';
+import { createRng, randomSeed, type Rng } from './rng';
 import type { Difficulty, Problem, ProblemEdge, ProblemNode, ProblemRef, Zone, ZoneTone } from './types';
 
 class Builder {
@@ -77,7 +77,7 @@ const web: Scenario = {
     const o = {
       ddos: hard && r.chance(0.6),
       fwHA: hard && r.chance(0.5),
-      ips: easy ? false : hard ? true : r.chance(0.6),
+      ips: false,
       waf: easy ? r.chance(0.5) : hard ? true : r.chance(0.8),
       lb: easy ? r.chance(0.5) : true,
       lbHA: false,
@@ -86,11 +86,13 @@ const web: Scenario = {
       dbHA: false,
       backup: false,
     };
+    o.ips = easy ? !o.waf && r.chance(0.4) : hard ? true : r.chance(0.6);
+    o.ddos = hard ? r.chance(0.6) : d === 'normal' && r.chance(0.3);
     o.lbHA = hard && !o.fwHA;
     if (o.lb) o.webN = hard && !o.lbHA ? r.pick([2, 3]) : 2;
     o.wasN = o.webN >= 2 && !easy ? (hard ? 2 : r.pick([1, 2])) : 1;
     o.dbHA = hard ? r.chance(0.7) : !easy && r.chance(0.4);
-    o.backup = hard && (!o.dbHA || r.chance(0.5));
+    o.backup = hard ? !o.dbHA || r.chance(0.5) : r.chance(0.3);
 
     let y = 0;
     const user = b.add('user', 0, y++);
@@ -225,7 +227,8 @@ const dmz: Scenario = {
       }
       const isw = b.add('l2', 1.1, y, '내부 스위치');
       b.link(fw, isw, inRel);
-      const pcs = b.row('pc', 2, 1.1, y + 1, num('PC'), 1.0);
+      const pcN = r.pick([1, 2]);
+      const pcs = b.row('pc', pcN, 1.1, y + 1, pcN > 1 ? num('PC') : undefined, 1.0);
       b.chain([isw], pcs);
       b.need(`외부에 공개할 서버(${pub.map((t) => getComponent(t).name).join(', ')})는 DMZ에 둡니다.`);
       b.need('사내 PC는 내부망 스위치에 연결합니다.');
@@ -247,12 +250,13 @@ const dmz: Scenario = {
       b.chain([sw], pubIds);
       const core = b.add('l3', 1.4, y, '코어 스위치');
       b.link(fw, core);
-      const internalTypes = r.sample(['db', 'ad', 'file'] as const, 2);
+      const internalTypes = r.sample(['db', 'ad', 'file', 'backup'] as const, r.pick([1, 2, 3]));
       const isw = b.add('l2', 0.9, y + 1, '사무실 스위치');
       const srv = internalTypes.map((t, i) => b.add(t, 1.9 + i, y + 1));
       b.link(core, isw);
       b.chain([core], srv);
-      const pcs = b.row('pc', 2, 0.9, y + 2, num('PC'), 1.0);
+      const pcN = r.pick([1, 2]);
+      const pcs = b.row('pc', pcN, 0.9, y + 2, pcN > 1 ? num('PC') : undefined, 1.0);
       b.chain([isw], pcs);
       b.need(`외부 공개 서버(${pub.map((t) => getComponent(t).name).join(', ')})는 DMZ 스위치에 모읍니다.`);
       b.need(`내부 서버(${internalTypes.map((t) => getComponent(t).name).join(', ')})와 사무실 스위치는 내부망 코어 스위치에 연결합니다.`);
@@ -270,7 +274,7 @@ const dmz: Scenario = {
       b.chain(prev, [efw]);
       const sw = b.add('l2', 0, y++, 'DMZ 스위치');
       b.link(efw, sw, { reason: '외부 방화벽의 내부 쪽이 곧 DMZ입니다. DMZ 스위치에 공개 서버를 모읍니다.' });
-      const pub = r.sample(pubTypes, 3);
+      const pub = r.sample(pubTypes, r.pick([2, 3]));
       const pubIds = pub.map((t, i) => b.add(t, -2.1 + i * 1.0, y));
       b.chain([sw], pubIds);
       const ifw = b.add('fw', 1.5, y++, '내부 방화벽');
@@ -280,7 +284,7 @@ const dmz: Scenario = {
       });
       const core = b.add('l3', 1.5, y++, '코어 스위치');
       b.link(ifw, core);
-      const internalTypes = [...r.sample(['db', 'ad', 'file'] as const, 2), r.pick(['nac', 'siem'] as const)];
+      const internalTypes = [...r.sample(['db', 'ad', 'file', 'backup'] as const, r.pick([1, 2])), ...r.sample(['nac', 'siem'] as const, r.pick([1, 2]))];
       const isw = b.add('l2', 0.3, y, '사무실 스위치');
       const srv = internalTypes.map((t, i) => b.add(t, 1.3 + i, y));
       b.link(core, isw);
@@ -335,26 +339,28 @@ const vpn: Scenario = {
     const inner: string[] = [core];
 
     if (d === 'easy') {
-      const ts = r.sample(['file', 'was', 'ad'] as const, r.pick([1, 2]));
+      const ts = r.sample(['file', 'was', 'ad', 'db'] as const, r.pick([1, 2]));
       const srv = ts.map((t, i) => b.add(t, 1.2 + (i - (ts.length - 1) / 2) * 1.1, y, t === 'was' ? '사내 업무시스템' : undefined));
       b.chain([core], srv);
       inner.push(...srv);
       b.need(`원격 근무자가 사용할 내부 서버(${srv.map((id) => b.nodes.find((n) => n.id === id)!.label).join(', ')})는 코어 스위치에 연결합니다.`);
     } else {
       const ad = b.add('ad', 0.3, y);
-      const t = r.pick(['file', 'was'] as const);
+      const t = r.pick(['file', 'was', 'db'] as const);
       const s = b.add(t, 1.3, y, t === 'was' ? '사내 업무시스템' : undefined);
-      const extra = hard ? [b.add(r.pick(['nac', 'siem'] as const), 2.3, y)] : [];
-      const swX = hard ? 3.0 : 2.0;
+      const extraN = hard ? r.pick([1, 2]) : r.chance(0.35) ? 1 : 0;
+      const extra = r.sample(['nac', 'siem'] as const, extraN).map((et, i) => b.add(et, 2.3 + i, y));
+      const swX = 2.0 + extraN * 0.5;
       const isw = b.add('l2', swX, y + 1, '사무실 스위치');
       b.chain([core], [ad, s, ...extra, isw]);
-      const pcs = b.row('pc', 2, swX, y + 2, num('PC'), 1.0);
+      const pcN = hard ? 2 : r.pick([1, 2, 3]);
+      const pcs = b.row('pc', pcN, swX, y + 2, pcN > 1 ? num('PC') : undefined, 1.0);
       b.chain([isw], pcs);
       inner.push(ad, s, ...extra, isw, ...pcs);
       b.need('VPN 사용자 인증은 내부 AD(LDAP/RADIUS)와 연동합니다. AD는 내부망 코어 스위치에 연결합니다.');
       b.need('사무실 PC는 사무실 스위치를 통해 코어 스위치에 연결합니다.');
-      if (extra.length) {
-        const t2 = b.nodes.find((n) => n.id === extra[0])!.type;
+      for (const id of extra) {
+        const t2 = b.nodes.find((n) => n.id === id)!.type;
         b.need(t2 === 'nac' ? '사내망 단말 접속을 NAC로 통제합니다.' : 'VPN·방화벽 로그를 SIEM으로 수집합니다.');
       }
     }
@@ -405,13 +411,19 @@ const cloud: Scenario = {
       const alb = b.add('alb', 0, 3);
       b.link(igw, alb);
       pub.push(alb);
-      const n = r.pick([1, 2]);
+      const n = r.pick([1, 2, 3]);
       const ec2s = b.row('ec2', n, 0, 4, n > 1 ? num('EC2') : undefined, 1.3);
       b.chain([alb], ec2s);
       const rds = b.add('rds', 0, 5);
       b.chain(ec2s, [rds]);
       priv.push(...ec2s, rds);
-      if (r.chance(0.4)) {
+      if (n < 3 && r.chance(0.3)) {
+        const c = b.add('cache', -1.6, 5);
+        b.chain(ec2s, [c]);
+        priv.push(c);
+        b.need('자주 조회하는 데이터는 ElastiCache에 캐싱해 DB 부하를 줄입니다.');
+      }
+      if (n < 3 && r.chance(0.4)) {
         const nat = b.add('natgw', 1.5, 3);
         b.chain(ec2s, [nat]);
         b.link(nat, igw);
@@ -454,8 +466,9 @@ const cloud: Scenario = {
         priv.push(sb);
         b.need('RDS는 Multi-AZ로 구성합니다(EC2는 Primary에 연결).');
       }
-      if (hard) {
-        const extras = r.sample(['awswaf', 'bastion', 'cache', 'vpce'] as const, 2);
+      const extraN = hard ? r.pick([2, 3]) : r.chance(0.55) ? 1 : 0;
+      {
+        const extras = r.sample(['awswaf', 'bastion', 'cache', 'vpce'] as const, extraN);
         for (const t of extras) {
           if (t === 'awswaf') {
             const w = b.add('awswaf', -1.4, 1);
@@ -514,7 +527,7 @@ const hybrid: Scenario = {
     if (d !== 'easy') {
       const core = b.add('l3', 0, y, '코어 스위치');
       b.link(sw, core);
-      const n = d === 'hard' ? 2 : 1;
+      const n = d === 'hard' ? r.pick([2, 3]) : r.pick([1, 2]);
       const srvTypes = r.sample(['ad', 'file', 'db'] as const, n);
       const srv = srvTypes.map((t, i) => b.add(t, 1.2 + i, y));
       b.chain([core], srv);
@@ -547,10 +560,18 @@ const hybrid: Scenario = {
       y++;
     }
     vpc.push(vgw);
-    const n = d === 'easy' ? 1 : r.pick([1, 2]);
+    const n = r.pick([1, 2]);
     const ec2s = b.row('ec2', n, 0, y++, n > 1 ? num('EC2') : undefined, 1.3);
     b.chain([vgw], ec2s);
     vpc.push(...ec2s);
+    if (d !== 'easy' && r.chance(0.4)) {
+      const ep = b.add('vpce', 1.7, y - 1);
+      const s3 = b.add('s3', 2.9, y - 1);
+      b.chain(ec2s, [ep]);
+      b.link(ep, s3);
+      vpc.push(ep);
+      b.need('EC2가 S3에 데이터를 저장할 때는 인터넷을 거치지 않도록 VPC 엔드포인트를 사용합니다.');
+    }
     const withRds = d !== 'easy' || r.chance(0.5);
     if (withRds) {
       const ha = d === 'hard';
@@ -576,7 +597,83 @@ const hybrid: Scenario = {
   },
 };
 
-export const SCENARIOS: Scenario[] = [web, dmz, vpn, cloud, hybrid];
+// ───────────────────────── 6. 사내 네트워크 ─────────────────────────
+const lan: Scenario = {
+  id: 'lan',
+  title: '사내 네트워크 (LAN)',
+  icon: 'LAN',
+  desc: '층별 액세스 스위치, 코어 스위치, 사내 서버',
+  build(r, d, b) {
+    const hard = d === 'hard';
+    const inet = b.add('internet', 0, 0);
+    const rt = b.add('router', 0, 1);
+    b.link(inet, rt);
+    const fw = b.add('fw', 0, 2);
+    b.link(rt, fw);
+    b.need('사내망은 라우터와 방화벽을 거쳐 인터넷에 연결됩니다.');
+
+    const cores = hard ? b.row('l3', 2, 0, 3, num('코어 스위치'), 1.5) : [b.add('l3', 0, 3, '코어 스위치')];
+    b.chain([fw], cores);
+    if (hard) {
+      b.link(cores[0], cores[1]);
+      b.need('코어 스위치는 2대로 이중화하고 두 코어끼리 직접 연결합니다. 방화벽과 모든 층 스위치는 두 코어에 각각 연결합니다.');
+    } else {
+      b.need('코어 스위치가 사내망의 중심입니다. 층 스위치와 사내 서버는 코어에 연결합니다.');
+    }
+
+    // servers
+    const base = d === 'easy' ? ['ad', 'dns', 'file'] : d === 'normal' ? ['ad', 'dns', 'file', 'db'] : ['ad', 'dns', 'file', 'db', 'backup'];
+    const srvTypes: string[] = r.sample(base, d === 'easy' ? r.pick([1, 2]) : 2);
+    if (d === 'normal' && r.chance(0.4)) srvTypes.push('nac');
+    if (hard) srvTypes.push(...r.sample(['nac', 'siem'], r.pick([1, 2])));
+    const farm: string[] = [];
+    if (hard) {
+      // portrait layout: floors at rows 4-5 leave the centre free; the server farm hangs below them
+      const fsw = b.add('l2', 0, 6, '서버팜 스위치');
+      b.chain(cores, [fsw], { reason: '서버팜 스위치도 두 코어 스위치에 모두 업링크해서, 코어 한 대가 고장 나도 서버에 계속 접근할 수 있게 합니다.' });
+      farm.push(fsw);
+      srvTypes.forEach((t, i) => {
+        const s = b.add(t, (i - (srvTypes.length - 1) / 2) * 1.05, 7);
+        const rel = relationFor('l3', t);
+        b.link(fsw, s, { protocol: rel.protocol, reason: rel.reason.replace('코어 스위치', '서버팜 스위치') });
+        farm.push(s);
+      });
+      b.need('사내 서버는 서버팜 스위치에 모읍니다.');
+    } else {
+      srvTypes.forEach((t, i) => {
+        const s = b.add(t, 1.4 + i * 1.05, 3);
+        b.link(cores[0], s);
+        farm.push(s);
+      });
+    }
+    b.need(`사내 서버: ${srvTypes.map((t) => getComponent(t).name).join(', ')}`);
+    if (srvTypes.includes('nac')) b.need('NAC로 허가받지 않은 단말이 사내망에 접속하지 못하게 합니다.');
+    if (srvTypes.includes('siem')) b.need('보안 장비와 서버의 로그를 SIEM으로 모아 분석합니다.');
+
+    // floors
+    const floors = d === 'easy' ? r.pick([1, 2]) : hard ? r.pick([2, 3]) : 2;
+    const perFloor = d === 'easy' ? (floors === 1 ? 2 : 1) : hard && floors === 3 ? 1 : r.pick([1, 2]);
+    const spacing = perFloor === 1 ? 1.1 : 2.1;
+    for (let i = 0; i < floors; i++) {
+      const hardX = floors === 3 ? [-2.2, -1.1, 1.3] : perFloor === 1 ? [-1.3, 1.3] : [-1.8, 1.8];
+      const cx = hard ? hardX[i] : (i - (floors - 1) / 2) * spacing;
+      const sw = b.add('l2', cx, 4, `${i + 1}층 스위치`);
+      b.chain(cores, [sw]);
+      const pcs = b.row('pc', perFloor, cx, 5, (j) => (perFloor > 1 ? `${i + 1}층 PC #${j + 1}` : `${i + 1}층 PC`), 1.0);
+      b.chain([sw], pcs);
+    }
+    b.need(`${floors}개 층에 액세스 스위치를 하나씩 두고, 각 층 PC는 그 층 스위치에 연결합니다.`);
+
+    b.zone('서버팜', 'internal', farm);
+    return {
+      brief: '본사 사옥의 사내 네트워크를 계층형으로 구성하세요.',
+      flowHint:
+        '사내망은 "코어 - 액세스" 계층 구조입니다. PC는 가까운 층의 L2 스위치(액세스)에 꽂히고, 층 스위치는 L3 코어 스위치로 모입니다. 서버도 코어(또는 서버팜 스위치)에 붙고, 코어는 방화벽 → 라우터를 거쳐 인터넷으로 나갑니다. 이중화하면 아래 장비가 두 코어에 모두 연결됩니다.',
+    };
+  },
+};
+
+export const SCENARIOS: Scenario[] = [web, dmz, vpn, lan, cloud, hybrid];
 
 export function getScenario(id: string): Scenario {
   return SCENARIOS.find((s) => s.id === id) ?? web;
@@ -602,4 +699,40 @@ export function generateProblem(ref: ProblemRef): Problem {
     edges: b.edges,
     zones: b.zones.filter((z) => z.nodeIds.length > 0),
   };
+}
+
+/**
+ * Structural fingerprint of a problem: which devices appear and which device types are wired together.
+ * Two seeds that produce the same picture (only positions/ids differ) share a signature.
+ */
+export function problemSignature(p: Problem): string {
+  const type = new Map(p.nodes.map((n) => [n.id, n.type]));
+  const nodes = p.nodes.map((n) => n.type).sort().join(',');
+  const edges = p.edges.map((e) => [type.get(e.a), type.get(e.b)].sort().join('-')).sort().join(',');
+  let h = 2166136261;
+  for (const ch of `${nodes}/${edges}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return `${p.scenarioId}|${p.difficulty}|${(h >>> 0).toString(36)}`;
+}
+
+/**
+ * A new problem for the scenario/difficulty whose structure was not seen recently.
+ * `recent` is newest-first; when every candidate was seen, the one seen longest ago wins.
+ */
+export function freshRef(scenarioId: string, difficulty: Difficulty, recent: string[]): ProblemRef {
+  let best: ProblemRef | null = null;
+  let bestAge = -1;
+  for (let i = 0; i < 60; i++) {
+    const ref = { scenarioId, difficulty, seed: randomSeed() };
+    const age = recent.indexOf(problemSignature(generateProblem(ref)));
+    if (age < 0) return ref;
+    if (age > bestAge) [best, bestAge] = [ref, age];
+  }
+  return best!;
+}
+
+/** random scenario, avoiding the one played last */
+export function randomScenarioId(recent: string[]): string {
+  const last = recent[0]?.split('|')[0];
+  const pool = SCENARIOS.filter((s) => s.id !== last);
+  return pool[Math.floor(Math.random() * pool.length)].id;
 }

@@ -1,4 +1,4 @@
-import { SCENARIOS, generateProblem } from '../src/engine/generator';
+import { SCENARIOS, generateProblem, problemSignature } from '../src/engine/generator';
 import { grade, edgeKey } from '../src/engine/grader';
 import type { Difficulty } from '../src/engine/types';
 
@@ -10,7 +10,7 @@ for (const sc of SCENARIOS) {
     const counts: number[] = [];
     const nodeCounts: number[] = [];
     const variants = new Set<string>();
-    for (let seed = 1; seed <= 300; seed++) {
+    for (let seed = 1; seed <= 1000; seed++) {
       const p = generateProblem({ scenarioId: sc.id, difficulty: d, seed });
       const keys = new Set<string>();
       for (const e of p.edges) {
@@ -32,7 +32,7 @@ for (const sc of SCENARIOS) {
       if (!g.perfect || g.score !== 100) err(`${p.key} self-grade failed`);
       counts.push(p.edges.length);
       nodeCounts.push(p.nodes.length);
-      variants.add(p.nodes.map((n) => n.type).sort().join(','));
+      variants.add(problemSignature(p));
     }
     const mn = Math.min(...counts), mx = Math.max(...counts);
     console.log(`${sc.id.padEnd(7)} ${d.padEnd(6)} edges ${mn}-${mx}  nodes ${Math.min(...nodeCounts)}-${Math.max(...nodeCounts)}  variants ${variants.size}`);

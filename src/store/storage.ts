@@ -46,6 +46,8 @@ export interface StoreData {
   weak: Record<string, WeakStat>;
   quiz: { correct: number; total: number };
   settings: Settings;
+  /** signatures of recently shown problems, newest first (used to avoid repeats) */
+  recent: string[];
 }
 
 const KEY = 'infra-lab:v1';
@@ -55,6 +57,7 @@ const DEFAULT: StoreData = {
   attempts: [],
   weak: {},
   quiz: { correct: 0, total: 0 },
+  recent: [],
   settings: { theme: 'pink', layout: 'layered', difficulty: 'easy', showLabels: false },
 };
 
@@ -129,6 +132,11 @@ export const store = {
     const cur = attempts.find((x) => x.id === id);
     if (cur && cur.bestScore === 100 && !cur.revealed) attempts = attempts.map((x) => (x.key === cur.key ? { ...x, resolved: true } : x));
     commit({ ...state, attempts });
+  },
+
+  markSeen(signature: string) {
+    if (state.recent[0] === signature) return;
+    commit({ ...state, recent: [signature, ...state.recent.filter((s) => s !== signature)].slice(0, 150) });
   },
 
   addQuiz(ok: boolean) {
