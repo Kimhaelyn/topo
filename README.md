@@ -10,7 +10,7 @@
 ```bash
 npm install
 npm run dev        # http://localhost:5173 (같은 Wi-Fi의 아이폰에서는 표시되는 Network 주소로 접속)
-npm run check      # 문제 생성기 검증 (시나리오 6종 × 난이도 3종 × 시드 1000개)
+npm run check      # 문제 생성기 검증 (시나리오 7종 × 난이도 3종 × 시드 1000개)
 npm run build      # dist/ 에 배포용 파일 생성
 npm run preview    # 빌드 결과 미리보기
 ```

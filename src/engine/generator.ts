@@ -673,7 +673,171 @@ const lan: Scenario = {
   },
 };
 
-export const SCENARIOS: Scenario[] = [web, dmz, vpn, lan, cloud, hybrid];
+// ───────────────────────── 7. 기업 종합 ─────────────────────────
+const enterprise: Scenario = {
+  id: 'enterprise',
+  title: '기업 종합 네트워크',
+  icon: 'ENT',
+  desc: '웹 서비스·사내망·VPN·지사·클라우드를 한 장에 (대형)',
+  build(r, d, b) {
+    const easy = d === 'easy';
+    const hard = d === 'hard';
+    const o = {
+      vpn: easy ? r.chance(0.5) : true,
+      branch: hard ? r.chance(0.7) : d === 'normal' && r.chance(0.4),
+      cloud: false,
+      ddos: hard && r.chance(0.6),
+      ips: hard || (d === 'normal' && r.chance(0.5)),
+    };
+    o.cloud = hard ? !o.branch || r.chance(0.5) : d === 'normal' && !o.branch && r.chance(0.6);
+
+    // ── outside
+    const ext: string[] = [];
+    const user = b.add('user', 1.2, 0, '외부 고객');
+    const inet = b.add('internet', 0, 1);
+    b.link(user, inet);
+    ext.push(user, inet);
+    let remote: string | null = null;
+    if (o.vpn) {
+      remote = b.add('remote', -1.3, 0);
+      b.link(remote, inet);
+      ext.push(remote);
+    }
+    const rt = b.add('router', 0, 2);
+    b.link(inet, rt);
+    b.need('본사는 인터넷 회선 → 라우터 → 방화벽 순서로 바깥과 연결됩니다.');
+
+    if (o.branch) {
+      const brt = b.add('router', -3.0, 1, '지사 라우터');
+      b.link(inet, brt, {
+        protocol: 'IPsec Site-to-Site (인터넷 경유)',
+        reason: '지사 라우터도 인터넷 회선에 연결되고, 그 위로 본사와 IPsec 터널을 맺습니다. 터널은 논리 연결이라 물리 선은 인터넷에 연결합니다.',
+      });
+      const bsw = b.add('l2', -3.0, 2, '지사 스위치');
+      b.link(brt, bsw);
+      const n = r.pick([1, 2]);
+      const bpcs = b.row('pc', n, -3.0, 3, (i) => (n > 1 ? `지사 PC #${i + 1}` : '지사 PC'), 1.0);
+      b.chain([bsw], bpcs);
+      b.zone('지사', 'branch', [brt, bsw, ...bpcs]);
+      b.need('지사는 지사 라우터에서 본사와 IPsec Site-to-Site VPN으로 연결합니다(물리적으로는 인터넷 회선).');
+    }
+
+    let y = 3;
+    if (o.cloud) {
+      const vgw = b.add('vgw', 1.6, 3);
+      b.link(rt, vgw, {
+        protocol: 'IPsec Site-to-Site VPN',
+        reason: '본사 라우터가 고객 게이트웨이 역할을 하며, AWS의 VGW와 IPsec VPN 터널을 맺어 VPC를 사내망처럼 연결합니다.',
+      });
+      const ec2 = b.add('ec2', 2.9, 3, 'EC2 (업무 서버)');
+      b.link(vgw, ec2);
+      const rds = b.add('rds', 4.2, 3);
+      b.link(ec2, rds);
+      b.zone('AWS VPC', 'cloud', [vgw, ec2, rds]);
+      b.need('사내 업무 일부는 AWS VPC에서 운영합니다. 본사 라우터와 VPC(VGW)를 IPsec VPN으로 연결하고, EC2는 RDS를 사용합니다.');
+    }
+    let prev = [rt];
+    if (o.ddos) {
+      prev = b.chain(prev, [b.add('ddos', 0, y++)]);
+      b.need('DDoS 트래픽은 방화벽 앞에서 완화합니다.');
+    }
+    if (o.cloud) y = Math.max(y, 4.3); // keep the VPC zone clear of the row below
+
+    // ── perimeter firewall
+    const Y = y;
+    const fw = b.add('fw', 0, Y);
+    b.chain(prev, [fw]);
+    b.need('방화벽 1대가 외부·웹 DMZ·VPN DMZ·내부망을 나누는 중심입니다.');
+
+    // ── right: customer web service
+    const RX = 3.0;
+    const dmz: string[] = [];
+    const farm: string[] = [];
+    if (easy) {
+      const web = b.add('web', RX, Y);
+      b.link(fw, web);
+      dmz.push(web);
+      const was = b.add('was', RX, Y + 1);
+      b.link(web, was);
+      const db = b.add('db', RX, Y + 2);
+      b.link(was, db);
+      farm.push(was, db);
+      b.need('외부 고객용 웹 서비스: 웹 서버는 DMZ에, WAS와 DB는 서비스 서버팜에 둡니다.');
+    } else {
+      let p2 = [fw];
+      if (o.ips) p2 = b.chain(p2, [b.add('ips', 1.5, Y)]);
+      const waf = b.add('waf', RX, Y);
+      b.chain(p2, [waf]);
+      const lb = b.add('lb', RX, Y + 1);
+      b.link(waf, lb);
+      const webs = b.row('web', 2, RX, Y + 2, num('Web'), 1.2);
+      b.chain([lb], webs);
+      const was = b.add('was', RX, Y + 3);
+      b.chain(webs, [was]);
+      dmz.push(lb, ...webs);
+      farm.push(was);
+      const dbHA = hard && r.chance(0.6);
+      const db = b.add('db', RX, Y + 4, dbHA ? 'DB (Primary)' : undefined);
+      b.link(was, db);
+      farm.push(db);
+      if (dbHA) {
+        const sb = b.add('db', RX + 1.2, Y + 4, 'DB (Standby)');
+        b.link(db, sb);
+        farm.push(sb);
+      }
+      if (hard && (!dbHA || r.chance(0.5))) {
+        const bk = b.add('backup', RX, Y + 5);
+        b.link(db, bk);
+        farm.push(bk);
+        b.need('서비스 DB는 백업 서버로 정기 백업합니다.');
+      }
+      b.need(
+        `외부 고객용 웹 서비스: 방화벽 → ${o.ips ? 'IPS → ' : ''}WAF → L4 → 웹 서버 2대 → WAS → DB${dbHA ? '(Primary-Standby)' : ''} 순서로 둡니다.`,
+      );
+    }
+    b.zone(easy ? 'DMZ (웹)' : 'DMZ (웹 서비스)', 'dmz', dmz);
+    b.zone('서비스 서버팜', 'internal', farm);
+
+    // ── left: remote access VPN
+    if (o.vpn) {
+      const v = b.add('vpn', -1.4, Y, 'SSL VPN');
+      b.link(fw, v);
+      b.zone('VPN', 'dmz', [v]);
+      b.need('재택 근무자는 SSL VPN으로 접속합니다. VPN 장비는 방화벽에 연결된 별도 DMZ에 둡니다.');
+    }
+
+    // ── centre: internal LAN
+    const core = b.add('l3', 0, Y + 1, '코어 스위치');
+    b.link(fw, core);
+    const base = r.sample(['ad', 'dns', 'file'], easy ? r.pick([1, 2]) : hard ? r.pick([1, 2]) : 2);
+    const sec = easy ? [] : hard ? r.sample(['nac', 'siem'], r.pick([1, 2])) : r.chance(0.4) ? ['nac'] : [];
+    const srvTypes = [...base, ...sec].slice(0, 3);
+    const srv = srvTypes.map((t, i) => b.add(t, -1.5 - i * 1.05, Y + 2));
+    b.chain([core], srv);
+    b.zone('사내 서버팜', 'internal', srv);
+    b.need(`사내 서버(${srvTypes.map((t) => getComponent(t).name).join(', ')})는 코어 스위치에 연결합니다.`);
+
+    const floors = hard ? r.pick([2, 3]) : 2;
+    const perFloor = hard && floors === 3 ? 1 : easy ? 1 : r.pick([1, 2]);
+    const xs = floors === 3 ? [-1.1, 0, 1.1] : perFloor === 1 ? [-0.6, 0.6] : [-1.0, 1.0];
+    xs.forEach((cx, i) => {
+      const sw = b.add('l2', cx, Y + 3, `${i + 1}층 스위치`);
+      b.link(core, sw);
+      const pcs = b.row('pc', perFloor, cx, Y + 4, (j) => (perFloor > 1 ? `${i + 1}층 PC #${j + 1}` : `${i + 1}층 PC`), 1.0);
+      b.chain([sw], pcs);
+    });
+    b.need(`사무실은 ${floors}개 층이며, 층마다 스위치를 두고 코어 스위치로 모읍니다.`);
+    b.zone('외부망', 'external', ext);
+
+    return {
+      brief: '본사 전체 네트워크를 한 장의 구성도로 완성하세요. 장비가 많으니 확대해서 진행하세요.',
+      flowHint:
+        '방화벽을 중심으로 구역을 나눠 생각하세요. 바깥(인터넷·라우터) → 방화벽, 그리고 방화벽에서 ① 웹 DMZ(보안 장비 → L4 → Web → WAS → DB), ② VPN DMZ, ③ 내부망(코어 스위치 → 층 스위치 → PC, 코어 → 사내 서버)으로 갈라집니다. 지사와 클라우드는 각자의 관문(지사 라우터, VGW)을 통해 본사와 연결됩니다.',
+    };
+  },
+};
+
+export const SCENARIOS: Scenario[] = [web, dmz, vpn, lan, cloud, hybrid, enterprise];
 
 export function getScenario(id: string): Scenario {
   return SCENARIOS.find((s) => s.id === id) ?? web;

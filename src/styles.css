@@ -464,6 +464,7 @@ h1, h2, h4 {
 .sc-vpn { background: linear-gradient(140deg, #7c3aed, #a26bff); }
 .sc-cloud { background: linear-gradient(140deg, #e07b00, #f6a640); }
 .sc-hybrid { background: linear-gradient(140deg, #0e9f6e, #34c796); }
+.sc-enterprise { background: linear-gradient(140deg, #334155, #64748b); }
 .sc-lan { background: linear-gradient(140deg, #4f46e5, #0ea5e9); }
 
 .sc-body { flex: 1; min-width: 0; }
