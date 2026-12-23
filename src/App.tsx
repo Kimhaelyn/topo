@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from './components/ui';
 import type { ProblemRef } from './engine/types';
 import { HomeScreen } from './screens/HomeScreen';
@@ -15,6 +15,10 @@ export default function App() {
   const [play, setPlay] = useState<{ ref: ProblemRef; n: number } | null>(null);
   const [focusReview, setFocusReview] = useState(false);
   const [replay, setReplay] = useState<Attempt | null>(null);
+  // the page scrolls as a whole now: start each tab at the top
+  useEffect(() => {
+    if (!focusReview) window.scrollTo(0, 0);
+  }, [tab, play, replay, focusReview]);
 
   const start = (ref: ProblemRef) => {
     setReplay(null);

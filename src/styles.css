@@ -121,11 +121,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* the page itself scrolls (nested scroll boxes get stuck on iOS); fixed bars sit on top */
 html,
-body,
-#root {
-  height: 100%;
+body {
   margin: 0;
+  min-height: 100%;
 }
 
 body {
@@ -135,7 +135,6 @@ body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
@@ -167,15 +166,12 @@ h1, h2, h4 {
 
 /* ───────── app shell ───────── */
 .app {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
+  min-height: 100vh;
 }
 
 .main {
-  flex: 1;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  /* room for the fixed tab bar */
+  padding-bottom: calc(var(--safe-bottom) + 64px);
 }
 
 .screen {
@@ -188,6 +184,11 @@ h1, h2, h4 {
 }
 
 .tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
   display: flex;
   border-top: 1px solid var(--line);
   background: color-mix(in srgb, var(--card) 88%, transparent);
@@ -484,11 +485,12 @@ h1, h2, h4 {
 
 /* ───────── play ───────── */
 .play {
-  height: 100%;
+  position: fixed;
+  inset: 0;
+  overscroll-behavior: none;
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  position: relative;
 }
 
 .play-top {
@@ -804,7 +806,10 @@ h1, h2, h4 {
 }
 
 .sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px 18px 14px;
   -webkit-overflow-scrolling: touch;
   -webkit-user-select: text;
