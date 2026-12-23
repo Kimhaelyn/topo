@@ -72,7 +72,24 @@
   :root[data-theme='peach'] { --bg: #17110e; --card: #221a16; --soft: #2c221d; --line: #3a2d26; --primary: #ff9364; --primary-soft: #45251a; --ring: #ff9364; --grad-a: #ff9055; --grad-b: #e0525f; }
 }
 
-.theme-row { display: flex; gap: 10px; }
+.theme-pick { position: relative; margin-left: auto; align-self: flex-start; }
+.theme-backdrop { position: fixed; inset: 0; z-index: 40; }
+.theme-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 41;
+  display: flex;
+  gap: 2px;
+  padding: 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(16, 24, 40, 0.16);
+  animation: pop-in 0.14s ease-out;
+}
+.theme-pop .theme-dot { flex: none; width: 54px; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
 .theme-dot {
   flex: 1;
   display: flex;
@@ -447,6 +464,7 @@ h1, h2, h4 {
 .sc-vpn { background: linear-gradient(140deg, #7c3aed, #a26bff); }
 .sc-cloud { background: linear-gradient(140deg, #e07b00, #f6a640); }
 .sc-hybrid { background: linear-gradient(140deg, #0e9f6e, #34c796); }
+.sc-lan { background: linear-gradient(140deg, #4f46e5, #0ea5e9); }
 
 .sc-body { flex: 1; min-width: 0; }
 .sc-title { font-weight: 700; }

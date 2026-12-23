@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { DIFF_LABEL, Icon, Segmented } from '../components/ui';
 import { freshRef, randomScenarioId, SCENARIOS } from '../engine/generator';
 import type { Difficulty, ProblemRef } from '../engine/types';
@@ -10,6 +10,7 @@ export function HomeScreen({ onStart, onReview }: { onStart(ref: ProblemRef): vo
   const today = attempts.filter((a) => new Date(a.date).toDateString() === new Date().toDateString()).length;
   const review = new Set(attempts.filter((a) => !a.resolved).map((a) => a.key)).size;
   const streak = streakDays(attempts);
+  const [themeOpen, setThemeOpen] = useState(false);
 
   const start = (scenarioId: string) => onStart(freshRef(scenarioId, d, store.get().recent));
   const random = () => start(randomScenarioId(store.get().recent));
@@ -33,6 +34,33 @@ export function HomeScreen({ onStart, onReview }: { onStart(ref: ProblemRef): vo
           <div>
             <h1>Infra Lab</h1>
             <p className="muted">연결하며 이해하는 인프라 구성도</p>
+          </div>
+          <div className="theme-pick">
+            <button className={`icon-btn${themeOpen ? ' on' : ''}`} onClick={() => setThemeOpen((v) => !v)} aria-label="테마 색상">
+              <Icon name="palette" />
+            </button>
+            {themeOpen && (
+              <>
+                <div className="theme-backdrop" onClick={() => setThemeOpen(false)} />
+                <div className="theme-pop">
+                  {THEMES.map((t) => (
+                    <button
+                      key={t.id}
+                      className={`theme-dot${settings.theme === t.id ? ' on' : ''}`}
+                      style={{ '--sw': t.color } as CSSProperties}
+                      onClick={() => {
+                        store.setSettings({ theme: t.id });
+                        setThemeOpen(false);
+                      }}
+                      aria-label={`${t.label} 테마`}
+                    >
+                      <i />
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
         <div className="stats-mini">
@@ -58,21 +86,6 @@ export function HomeScreen({ onStart, onReview }: { onStart(ref: ProblemRef): vo
             { value: 'shuffled', label: '섞기 (실전)' },
           ]}
         />
-        <div className="card-label mt">테마 색상</div>
-        <div className="theme-row">
-          {THEMES.map((t) => (
-            <button
-              key={t.id}
-              className={`theme-dot${settings.theme === t.id ? ' on' : ''}`}
-              style={{ '--sw': t.color } as CSSProperties}
-              onClick={() => store.setSettings({ theme: t.id })}
-              aria-label={`${t.label} 테마`}
-            >
-              <i />
-              {t.label}
-            </button>
-          ))}
-        </div>
       </section>
 
       <button className="btn primary block big" onClick={random}>
