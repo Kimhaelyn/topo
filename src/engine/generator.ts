@@ -144,14 +144,19 @@ const web: Scenario = {
     dmz.push(...webs);
 
     const inner: string[] = [];
+    if (!easy) {
+      const ifw = b.add('fw', 0, y++, '내부 방화벽');
+      prev = b.chain(prev, [ifw], { protocol: 'HTTP/AJP (8080·8009)', reason: 'DMZ의 웹 서버가 서버팜의 WAS를 호출하는 트래픽은 내부 방화벽을 거칩니다. 웹 서버가 해킹당해도 내부 방화벽이 허용한 포트로만 안쪽에 닿을 수 있습니다.' });
+      b.need('DMZ(웹)와 서버팜(WAS·DB) 사이에는 내부 방화벽을 둡니다. 구역이 다르면 방화벽을 거칩니다.');
+    }
     if (o.wasN > 1) {
       const ilb = b.add('lb', 0, y++, '내부 L4');
-      prev = b.chain(prev, [ilb]);
+      prev = b.chain(prev, [ilb], easy ? undefined : { reason: '내부 방화벽을 통과한 요청을 내부 L4가 WAS들로 나눠 보냅니다.' });
       inner.push(ilb);
       b.need('WAS도 2대이며, 웹 서버와 WAS 사이에도 부하 분산 장비를 둡니다.');
     }
     const wass = b.row('was', o.wasN, 0, y++, o.wasN > 1 ? num('WAS') : undefined, 1.25);
-    prev = b.chain(prev, wass);
+    prev = b.chain(prev, wass, !easy && o.wasN === 1 ? { protocol: 'HTTP/AJP (8080·8009)', reason: '내부 방화벽은 DMZ에서 들어오는 요청 중 WAS 서비스 포트만 허용해 서버팜으로 전달합니다.' } : undefined);
     inner.push(...wass);
     b.need('동적 요청(로그인·주문)은 WAS가 처리합니다.');
 
@@ -187,7 +192,7 @@ const web: Scenario = {
     return {
       brief: '외부 고객에게 웹 서비스를 제공하는 구성도를 완성하세요.',
       flowHint:
-        '트래픽은 바깥 → 안쪽으로 흐릅니다. 보안 장비는 "넓고 빠르게 거르는 장비 → 정밀하게 보는 장비" 순서(Anti-DDoS → 방화벽 → IPS → WAF)로, 분산 장비(L4)는 분산 대상 서버 바로 앞에, 서버는 Web → WAS → DB(3-Tier) 순서로 연결합니다.',
+        `트래픽은 바깥 → 안쪽으로 흐릅니다. 보안 장비는 "넓고 빠르게 거르는 장비 → 정밀하게 보는 장비" 순서(Anti-DDoS → 방화벽 → IPS → WAF)로, 분산 장비(L4)는 분산 대상 서버 바로 앞에, 서버는 Web → WAS → DB(3-Tier) 순서로 연결합니다.${easy ? ' (쉬움 단계는 Web → WAS를 바로 잇지만, 실무에서는 DMZ와 서버팜 사이에 방화벽이 한 번 더 있습니다. 보통 단계부터 내부 방화벽이 나옵니다.)' : ' DMZ(Web)와 서버팜(WAS) 사이는 내부 방화벽을 거칩니다.'}`,
     };
   },
 };
@@ -757,12 +762,14 @@ const enterprise: Scenario = {
       const web = b.add('web', RX, Y);
       b.link(fw, web);
       dmz.push(web);
-      const was = b.add('was', RX, Y + 1);
-      b.link(web, was);
-      const db = b.add('db', RX, Y + 2);
+      const ifw = b.add('fw', RX, Y + 1, '내부 방화벽');
+      b.link(web, ifw, { protocol: 'HTTP/AJP (8080·8009)', reason: 'DMZ의 웹 서버가 서버팜의 WAS를 호출하는 트래픽은 내부 방화벽을 거칩니다. 웹 서버가 해킹당해도 내부 방화벽이 허용한 포트로만 안쪽에 닿을 수 있습니다.' });
+      const was = b.add('was', RX, Y + 2);
+      b.link(ifw, was, { protocol: 'HTTP/AJP (8080·8009)', reason: '내부 방화벽은 DMZ에서 들어오는 요청 중 WAS 서비스 포트만 허용해 서버팜으로 전달합니다.' });
+      const db = b.add('db', RX, Y + 3);
       b.link(was, db);
       farm.push(was, db);
-      b.need('외부 고객용 웹 서비스: 웹 서버는 DMZ에, WAS와 DB는 서비스 서버팜에 둡니다.');
+      b.need('외부 고객용 웹 서비스: 웹 서버는 DMZ에, WAS와 DB는 서비스 서버팜에 두고 그 사이에 내부 방화벽을 둡니다.');
     } else {
       let p2 = [fw];
       if (o.ips) p2 = b.chain(p2, [b.add('ips', 1.5, Y)]);
@@ -772,27 +779,29 @@ const enterprise: Scenario = {
       b.link(waf, lb);
       const webs = b.row('web', 2, RX, Y + 2, num('Web'), 1.2);
       b.chain([lb], webs);
-      const was = b.add('was', RX, Y + 3);
-      b.chain(webs, [was]);
+      const ifw = b.add('fw', RX, Y + 3, '내부 방화벽');
+      b.chain(webs, [ifw], { protocol: 'HTTP/AJP (8080·8009)', reason: 'DMZ의 웹 서버가 서버팜의 WAS를 호출하는 트래픽은 내부 방화벽을 거칩니다. 웹 서버가 해킹당해도 내부 방화벽이 허용한 포트로만 안쪽에 닿을 수 있습니다.' });
+      const was = b.add('was', RX, Y + 4);
+      b.link(ifw, was, { protocol: 'HTTP/AJP (8080·8009)', reason: '내부 방화벽은 DMZ에서 들어오는 요청 중 WAS 서비스 포트만 허용해 서버팜으로 전달합니다.' });
       dmz.push(lb, ...webs);
       farm.push(was);
       const dbHA = hard && r.chance(0.6);
-      const db = b.add('db', RX, Y + 4, dbHA ? 'DB (Primary)' : undefined);
+      const db = b.add('db', RX, Y + 5, dbHA ? 'DB (Primary)' : undefined);
       b.link(was, db);
       farm.push(db);
       if (dbHA) {
-        const sb = b.add('db', RX + 1.2, Y + 4, 'DB (Standby)');
+        const sb = b.add('db', RX + 1.2, Y + 5, 'DB (Standby)');
         b.link(db, sb);
         farm.push(sb);
       }
       if (hard && (!dbHA || r.chance(0.5))) {
-        const bk = b.add('backup', RX, Y + 5);
+        const bk = b.add('backup', RX, Y + 6);
         b.link(db, bk);
         farm.push(bk);
         b.need('서비스 DB는 백업 서버로 정기 백업합니다.');
       }
       b.need(
-        `외부 고객용 웹 서비스: 방화벽 → ${o.ips ? 'IPS → ' : ''}WAF → L4 → 웹 서버 2대 → WAS → DB${dbHA ? '(Primary-Standby)' : ''} 순서로 둡니다.`,
+        `외부 고객용 웹 서비스: 방화벽 → ${o.ips ? 'IPS → ' : ''}WAF → L4 → 웹 서버 2대 → 내부 방화벽 → WAS → DB${dbHA ? '(Primary-Standby)' : ''} 순서로 둡니다.`,
       );
     }
     b.zone(easy ? 'DMZ (웹)' : 'DMZ (웹 서비스)', 'dmz', dmz);
@@ -832,7 +841,7 @@ const enterprise: Scenario = {
     return {
       brief: '본사 전체 네트워크를 한 장의 구성도로 완성하세요. 장비가 많으니 확대해서 진행하세요.',
       flowHint:
-        '방화벽을 중심으로 구역을 나눠 생각하세요. 바깥(인터넷·라우터) → 방화벽, 그리고 방화벽에서 ① 웹 DMZ(보안 장비 → L4 → Web → WAS → DB), ② VPN DMZ, ③ 내부망(코어 스위치 → 층 스위치 → PC, 코어 → 사내 서버)으로 갈라집니다. 지사와 클라우드는 각자의 관문(지사 라우터, VGW)을 통해 본사와 연결됩니다.',
+        '방화벽을 중심으로 구역을 나눠 생각하세요. 바깥(인터넷·라우터) → 방화벽, 그리고 방화벽에서 ① 웹 DMZ(보안 장비 → L4 → Web) → 내부 방화벽 → 서비스 서버팜(WAS → DB), ② VPN DMZ, ③ 내부망(코어 스위치 → 층 스위치 → PC, 코어 → 사내 서버)으로 갈라집니다. 지사와 클라우드는 각자의 관문(지사 라우터, VGW)을 통해 본사와 연결됩니다.',
     };
   },
 };
@@ -862,9 +871,9 @@ const segment: Scenario = {
     const ext = [user, inet];
     const rt = b.add('router', 0, 2);
     b.link(inet, rt);
-    const fw = b.add('fw', 0, 3);
+    const fw = b.add('fw', 0, 3, '외부 방화벽');
     b.link(rt, fw);
-    b.need('방화벽 하나가 DMZ·업무망·관리망을 서로 다른 인터페이스로 나눕니다. 구역끼리는 반드시 방화벽을 거칩니다.');
+    b.need('외부 방화벽이 외부·DMZ·업무망·관리망을 서로 다른 인터페이스로 나눕니다. 구역끼리는 반드시 방화벽을 거칩니다.');
 
     // DMZ (right)
     const dmz: string[] = [];
@@ -909,19 +918,21 @@ const segment: Scenario = {
     const farm: string[] = [];
     const core = b.add('l3', 0, 4.3, '업무망 스위치');
     b.link(fw, core, { reason: '방화벽의 업무망 인터페이스를 업무망 코어 스위치에 연결합니다.' });
-    const api = b.add('api', 3.0, 6.3);
-    b.chain(webs, [api]);
-    const db = b.add('db', 3.0, 7.3, o.dbHA ? 'DB (Primary)' : 'DB server');
+    const ifw = b.add('fw', 3.0, 6.0, '내부 방화벽');
+    b.chain(webs, [ifw], { protocol: 'HTTPS / REST (443)', reason: 'DMZ의 웹 서버가 업무망 API를 호출할 때는 내부 방화벽을 거칩니다. 웹 서버가 뚫려도 허용된 API 포트로만 업무망에 닿습니다.' });
+    const api = b.add('api', 3.0, 7.3);
+    b.link(ifw, api, { protocol: 'HTTPS / REST (443)', reason: '내부 방화벽은 DMZ → 업무망 방향으로 API 포트(443)만 허용해 API 서버로 전달합니다.' });
+    const db = b.add('db', 3.0, 8.3, o.dbHA ? 'DB (Primary)' : 'DB server');
     b.link(api, db);
     work.push(core);
     farm.push(api, db);
     if (o.dbHA) {
-      const sb = b.add('db', 4.2, 7.3, 'DB (Standby)');
+      const sb = b.add('db', 4.2, 8.3, 'DB (Standby)');
       b.link(db, sb);
       farm.push(sb);
       b.need('DB는 Primary-Standby로 이중화합니다.');
     }
-    b.need('웹 서버는 API 서버를 호출하고, DB에는 API 서버만 접근합니다.');
+    b.need('웹 서버는 내부 방화벽을 거쳐 업무망의 API 서버를 호출하고, DB에는 API 서버만 접근합니다.');
     const pcN = r.pick([1, 2]);
     if (easy) {
       const pcs = b.row('pc', pcN, 0, 5.3, (i) => `PC0${i + 1}`, 1.0);
@@ -985,12 +996,13 @@ const segment: Scenario = {
     return {
       brief: '서비스(DMZ), 직원 업무(업무망), 운영 관리(관리망)를 분리한 구성도를 완성하세요.',
       flowHint:
-        '구역마다 역할이 다릅니다. DMZ는 외부 공개(WAF·웹·VPN), 업무망은 직원 PC와 업무 서버(API·DB·파일), 관리망은 운영 도구(Jump server·SIEM·백업·DC)입니다. 각 구역은 자기 스위치로 모이고, 스위치는 방화벽의 서로 다른 인터페이스에 연결됩니다. 서버 관리는 반드시 Jump server를 거칩니다.',
+        '구역마다 역할이 다릅니다. DMZ는 외부 공개(WAF·웹·VPN), 업무망은 직원 PC와 업무 서버(API·DB·파일), 관리망은 운영 도구(Jump server·SIEM·백업·DC)입니다. 각 구역은 자기 스위치로 모이고, 스위치는 방화벽의 서로 다른 인터페이스에 연결됩니다. DMZ의 웹 서버가 업무망 API를 부를 때도 내부 방화벽을 거칩니다. 서버 관리는 반드시 Jump server를 거칩니다.',
     };
   },
 };
 
-export const SCENARIOS: Scenario[] = [web, dmz, vpn, lan, cloud, hybrid, segment, enterprise];
+// learning order: inside the office → zones → services → remote → management → cloud → everything
+export const SCENARIOS: Scenario[] = [lan, dmz, web, vpn, segment, cloud, hybrid, enterprise];
 
 export function getScenario(id: string): Scenario {
   return SCENARIOS.find((s) => s.id === id) ?? web;
