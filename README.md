@@ -1,4 +1,4 @@
-# Infra Lab
+# Topo
 
 아이폰에서 인프라 구성도를 반복 연습하는 개인용 학습 PWA입니다. 장비를 직접 연결하면 자동 채점되고, 각 연결의 프로토콜과 이유를 해설로 보여 줍니다.
 
@@ -22,11 +22,11 @@ npm run preview    # 빌드 결과 미리보기
 1. GitHub에서 **Public** 저장소를 만듭니다. Pages는 공개 저장소일 때만 무료입니다.
 2. 이 폴더를 push합니다.
    ```bash
-   git remote add origin https://github.com/<계정>/infra-lab.git
+   git remote add origin https://github.com/<계정>/topo.git
    git push -u origin main
    ```
 3. 저장소 **Settings → Pages → Source: GitHub Actions**를 선택합니다.
-4. Actions 탭에서 배포가 끝나면 `https://<계정>.github.io/infra-lab/` 주소가 생깁니다.
+4. Actions 탭에서 배포가 끝나면 `https://<계정>.github.io/topo/` 주소가 생깁니다.
 
 이후에는 `main`에 push할 때마다 자동으로 다시 배포됩니다. 설치된 앱은 다음에 열 때 자동으로 업데이트됩니다.
 
@@ -36,7 +36,7 @@ npm run preview    # 빌드 결과 미리보기
 
 1. **Safari**로 배포 주소를 엽니다. Chrome 앱에서는 설치가 제한될 수 있습니다.
 2. 하단 **공유 버튼(□↑)** → **홈 화면에 추가** → 추가
-3. 홈 화면의 Infra Lab 아이콘으로 실행합니다. 전체 화면으로 열리고 오프라인에서도 사용할 수 있습니다.
+3. 홈 화면의 Topo 아이콘으로 실행합니다. 전체 화면으로 열리고 오프라인에서도 사용할 수 있습니다.
 
 > 학습 기록은 기기에만 저장됩니다. 기록 탭 → **백업**으로 가끔 JSON 파일을 저장해 두면 기기를 바꿔도 **복원**할 수 있습니다.
 

@@ -39,11 +39,11 @@ export function RecordsScreen({ onRetry, onView, focusReview }: { onRetry(ref: P
 
   const exportData = async () => {
     const json = store.exportJSON();
-    const file = new File([json], `infra-lab-backup-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+    const file = new File([json], `topo-backup-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
     const nav = navigator as Navigator & { canShare?(d: unknown): boolean };
     if (nav.canShare?.({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'Infra Lab 백업' });
+        await navigator.share({ files: [file], title: 'Topo 백업' });
         return;
       } catch {
         /* cancelled */

@@ -53,7 +53,8 @@ export interface StoreData {
   recent: string[];
 }
 
-const KEY = 'infra-lab:v1';
+const KEY = 'topo:v1';
+const OLD_KEY = 'infra-lab:v1'; // name before the rename; read once and moved
 
 const DEFAULT: StoreData = {
   version: 1,
@@ -66,7 +67,7 @@ const DEFAULT: StoreData = {
 
 function load(): StoreData {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
     if (!raw) return structuredClone(DEFAULT);
     const d = JSON.parse(raw) as Partial<StoreData>;
     return { ...structuredClone(DEFAULT), ...d, settings: { ...DEFAULT.settings, ...d.settings } };

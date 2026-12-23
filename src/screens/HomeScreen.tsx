@@ -32,7 +32,7 @@ export function HomeScreen({ onStart, onReview }: { onStart(ref: ProblemRef): vo
             </svg>
           </div>
           <div>
-            <h1>Infra Lab</h1>
+            <h1>Topo</h1>
             <p className="muted">연결하며 이해하는 인프라 구성도</p>
           </div>
           <div className="theme-pick">

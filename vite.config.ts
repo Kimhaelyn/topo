@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
       manifest: {
-        name: 'Infra Lab - 인프라 구성도 학습',
-        short_name: 'Infra Lab',
+        name: 'Topo - 인프라 구성도 학습',
+        short_name: 'Topo',
         description: '인프라 구성요소를 직접 연결하며 역할과 연결 원리를 익히는 학습 앱',
         lang: 'ko',
         start_url: './',
