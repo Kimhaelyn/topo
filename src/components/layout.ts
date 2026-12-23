@@ -39,7 +39,7 @@ export interface ZoneRect {
   h: number;
 }
 
-const PAD: Record<string, number> = { cloud: 22, branch: 12, onprem: 14 };
+const PAD: Record<string, number> = { cloud: 22, branch: 12, onprem: 14, mgmt: 12 };
 
 export function zoneRects(p: Problem, pos: Record<string, XY>): ZoneRect[] {
   return p.zones.map((zone) => {
@@ -48,7 +48,8 @@ export function zoneRects(p: Problem, pos: Record<string, XY>): ZoneRect[] {
     // rows are UY apart: keep the bottom tight so stacked zones never overlap
     const bottom = PAD[zone.tone] ? pad : 0;
     const minX = Math.min(...pts.map((q) => q.x)) - pad;
-    const minY = Math.min(...pts.map((q) => q.y)) - pad - 14;
+    // the VPC's wide side padding (room for nested subnets) is not needed on top, where it would hit the row above
+    const minY = Math.min(...pts.map((q) => q.y)) - (zone.tone === 'cloud' ? 8 : pad) - 14;
     const maxX = Math.max(...pts.map((q) => q.x + NW)) + pad;
     const maxY = Math.max(...pts.map((q) => q.y + NH)) + bottom;
     return { zone, x: minX, y: minY, w: maxX - minX, h: maxY - minY };

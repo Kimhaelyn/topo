@@ -290,6 +290,39 @@ export const COMPONENTS: ComponentInfo[] = [
     placement: '내부망, DB 옆(별도 백업망 권장)',
     tips: ['3-2-1 원칙: 사본 3개, 매체 2종, 1개는 외부 보관.'],
   },
+  {
+    id: 'jump', name: '점프 서버 (접근제어)', short: 'JMP', category: 'security',
+    summary: '서버 관리 접속을 한 곳으로 모아 통제하고 기록하는 경유 서버',
+    roles: ['관리자 SSH/RDP 접속의 단일 관문', '사용자별 접속 권한·명령어 통제, 세션 녹화', '서버로 가는 직접 관리 경로를 없애 공격 면을 줄임'],
+    protocols: [
+      { name: 'SSH', port: '22/TCP', desc: '리눅스 서버 관리' },
+      { name: 'RDP', port: '3389/TCP', desc: '윈도우 서버 관리' },
+    ],
+    placement: '관리망',
+    tips: ['서버의 관리 포트(22·3389)는 점프 서버 IP에서 오는 접속만 허용합니다.', '클라우드에서는 Bastion Host가 같은 역할입니다.'],
+  },
+  {
+    id: 'api', name: 'API 서버', short: 'API', category: 'server',
+    summary: '웹·앱이 호출하는 기능을 HTTP API로 제공',
+    roles: ['REST/JSON 요청 처리, 비즈니스 로직 수행', 'DB·스토리지 접근을 대신 수행', '인증 토큰 검증'],
+    protocols: [
+      { name: 'HTTPS (REST)', port: '443/TCP', desc: '웹·앱 → API' },
+      { name: 'DB 접속', port: '3306·5432/TCP', desc: 'API → DB' },
+    ],
+    placement: '업무망 서버팜 또는 클라우드 VPC',
+    tips: ['화면(웹)과 데이터(DB) 사이에서 규칙을 지키는 문지기입니다. 웹이 DB에 직접 붙지 않게 합니다.'],
+  },
+  {
+    id: 'cicd', name: 'CI/CD 서버', short: 'CI/CD', category: 'server',
+    summary: '코드 빌드·테스트·배포를 자동으로 처리하는 파이프라인',
+    roles: ['코드 push 시 빌드·테스트 자동 실행', '검증된 결과물을 서버에 자동 배포'],
+    protocols: [
+      { name: 'Git', port: '22·443/TCP', desc: '저장소에서 코드 가져오기' },
+      { name: 'SSH / 배포 API', desc: '대상 서버에 배포' },
+    ],
+    placement: '클라우드 VPC 또는 관리망',
+    tips: ['배포 권한이 크므로 접근 통제와 비밀값(Secrets) 관리가 중요합니다.'],
+  },
 
   // ───────── 클라우드 (AWS) ─────────
   {

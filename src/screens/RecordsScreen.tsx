@@ -11,10 +11,11 @@ function fmt(ts: number) {
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function RecordsScreen({ onRetry, focusReview }: { onRetry(ref: ProblemRef): void; focusReview?: boolean }) {
+export function RecordsScreen({ onRetry, onView, focusReview }: { onRetry(ref: ProblemRef): void; onView(a: Attempt): void; focusReview?: boolean }) {
   const data = useStore();
   const { attempts, weak } = data;
   const [pair, setPair] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const reviewRef = useRef<HTMLDivElement>(null);
 
@@ -128,15 +129,20 @@ export function RecordsScreen({ onRetry, focusReview }: { onRetry(ref: ProblemRe
 
       <section className="card">
         <div className="card-label">최근 풀이</div>
-        {attempts.slice(0, 15).map((a) => (
-          <div className="att" key={a.id}>
+        {attempts.length > 0 && <p className="muted small">항목을 누르면 내가 연결한 구성도를 다시 볼 수 있습니다.</p>}
+        {attempts.slice(0, showAll ? 100 : 15).map((a) => (
+          <button className="att att-btn" key={a.id} onClick={() => a.firstEdges && onView(a)} disabled={!a.firstEdges}>
             <div className="att-body">
               <div className="att-title">{a.title} <span className={`diff d-${a.ref.difficulty}`}>{DIFF_LABEL[a.ref.difficulty]}</span></div>
               <div className="muted small">{fmt(a.date)} · 힌트 {a.hints}{a.revealed ? ' · 정답 확인' : ''}</div>
             </div>
             <div className={`score-pill ${a.firstScore === 100 ? 'ok' : a.firstScore >= 70 ? 'mid' : 'low'}`}>{a.firstScore}</div>
-          </div>
+            {a.firstEdges && <Icon name="next" size={18} />}
+          </button>
         ))}
+        {attempts.length > 15 && !showAll && (
+          <button className="btn ghost block" onClick={() => setShowAll(true)}>더 보기 ({Math.min(attempts.length, 100) - 15}개)</button>
+        )}
         {!attempts.length && <p className="muted small">아직 풀이 기록이 없습니다.</p>}
       </section>
 

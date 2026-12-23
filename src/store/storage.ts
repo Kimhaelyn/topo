@@ -16,6 +16,9 @@ export interface Attempt {
   /** type-level pair keys */
   missingPairs: string[];
   wrongPairs: string[];
+  /** my connections as edge keys ("a~b"): at first grading, and at the latest grading/reveal */
+  firstEdges?: string[];
+  lastEdges?: string[];
 }
 
 export interface WeakStat {

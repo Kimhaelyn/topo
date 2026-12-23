@@ -248,15 +248,15 @@ const dmz: Scenario = {
       b.link(fw, sw, dmzRel);
       const pubIds = pub.map((t, i) => b.add(t, -1.4 + (i - (pub.length - 1) / 2) * 1.0, y + 1));
       b.chain([sw], pubIds);
-      const core = b.add('l3', 1.4, y, '코어 스위치');
+      const core = b.add('l3', 1.7, y, '코어 스위치');
       b.link(fw, core);
       const internalTypes = r.sample(['db', 'ad', 'file', 'backup'] as const, r.pick([1, 2, 3]));
-      const isw = b.add('l2', 0.9, y + 1, '사무실 스위치');
-      const srv = internalTypes.map((t, i) => b.add(t, 1.9 + i, y + 1));
+      const isw = b.add('l2', 1.2, y + 1, '사무실 스위치');
+      const srv = internalTypes.map((t, i) => b.add(t, 2.2 + i, y + 1));
       b.link(core, isw);
       b.chain([core], srv);
       const pcN = r.pick([1, 2]);
-      const pcs = b.row('pc', pcN, 0.9, y + 2, pcN > 1 ? num('PC') : undefined, 1.0);
+      const pcs = b.row('pc', pcN, 1.2, y + 2, pcN > 1 ? num('PC') : undefined, 1.0);
       b.chain([isw], pcs);
       b.need(`외부 공개 서버(${pub.map((t) => getComponent(t).name).join(', ')})는 DMZ 스위치에 모읍니다.`);
       b.need(`내부 서버(${internalTypes.map((t) => getComponent(t).name).join(', ')})와 사무실 스위치는 내부망 코어 스위치에 연결합니다.`);
@@ -370,14 +370,14 @@ const vpn: Scenario = {
     b.zone('내부망 (본사)', 'internal', inner);
 
     if (hard) {
-      const brt = b.add('router', -2.3, 1, '지사 라우터');
+      const brt = b.add('router', -2.3, 0.8, '지사 라우터');
       b.link(inet, brt, {
         protocol: 'IPsec Site-to-Site (인터넷 경유)',
         reason: '지사 라우터도 인터넷 회선에 연결되고, 그 위로 본사 VPN과 IPsec 터널을 맺습니다. 터널은 논리 연결이라 물리 선은 인터넷에 연결합니다.',
       });
-      const bsw = b.add('l2', -2.3, 2, '지사 스위치');
+      const bsw = b.add('l2', -2.3, 1.8, '지사 스위치');
       b.link(brt, bsw);
-      const bpcs = b.row('pc', 2, -2.3, 3, (i) => `지사 PC #${i + 1}`, 1.0);
+      const bpcs = b.row('pc', 2, -2.3, 2.8, (i) => `지사 PC #${i + 1}`, 1.0);
       b.chain([bsw], bpcs);
       b.zone('지사', 'branch', [brt, bsw, ...bpcs]);
       b.need('지사는 지사 라우터에서 본사 VPN과 IPsec Site-to-Site 터널을 맺습니다(물리적으로는 인터넷 회선에 연결).');
@@ -837,7 +837,160 @@ const enterprise: Scenario = {
   },
 };
 
-export const SCENARIOS: Scenario[] = [web, dmz, vpn, lan, cloud, hybrid, enterprise];
+// ───────────────────────── 8. 망 분리 (업무망·관리망) ─────────────────────────
+const segment: Scenario = {
+  id: 'segment',
+  title: '업무망·관리망 분리',
+  icon: 'SEG',
+  desc: 'DMZ·업무망·관리망(점프 서버·SIEM·백업)·Cloud VPC',
+  build(r, d, b) {
+    const easy = d === 'easy';
+    const hard = d === 'hard';
+    const o = {
+      waf: !easy || r.chance(0.5),
+      ips: hard && r.chance(0.5),
+      lb: !easy,
+      vpn: hard || (d === 'normal' && r.chance(0.5)),
+      cloud: hard ? r.chance(0.75) : d === 'normal' && r.chance(0.4),
+      dbHA: hard && r.chance(0.5),
+    };
+
+    // outside
+    const user = b.add('user', -0.9, 0);
+    const inet = b.add('internet', 0, 1);
+    b.link(user, inet);
+    const ext = [user, inet];
+    const rt = b.add('router', 0, 2);
+    b.link(inet, rt);
+    const fw = b.add('fw', 0, 3);
+    b.link(rt, fw);
+    b.need('방화벽 하나가 DMZ·업무망·관리망을 서로 다른 인터페이스로 나눕니다. 구역끼리는 반드시 방화벽을 거칩니다.');
+
+    // DMZ (right)
+    const dmz: string[] = [];
+    let p2 = [fw];
+    if (o.ips) {
+      p2 = b.chain(p2, [b.add('ips', 1.5, 3)]);
+      b.need('DMZ로 들어가는 트래픽은 IPS로 침입 시도를 걸러냅니다.');
+    }
+    if (o.waf) {
+      const w = b.add('waf', 3.0, 3, 'WAF');
+      p2 = b.chain(p2, [w]);
+      dmz.push(w);
+    }
+    let webs: string[];
+    if (o.lb) {
+      const lb = b.add('lb', 3.0, 4, 'L4 (로드밸런서)');
+      b.chain(p2, [lb]);
+      webs = b.row('web', 2, 3.0, 5, (i) => `web0${i + 1}`, 1.2);
+      b.chain([lb], webs);
+      dmz.push(lb, ...webs);
+      b.need('웹 서버 web01·web02는 DMZ에 두고 L4로 부하를 나눕니다.');
+    } else {
+      webs = [b.add('web', 3.0, 4.5, 'web01')];
+      b.chain(p2, webs);
+      dmz.push(...webs);
+      b.need('웹 서버 web01은 DMZ에 둡니다.');
+    }
+    if (o.waf) b.need('웹 서버 앞에 WAF를 두어 웹 공격을 막습니다.');
+    if (o.vpn) {
+      const v = b.add('vpn', 1.4, 2, 'VPN');
+      b.link(fw, v);
+      b.zone('DMZ (VPN)', 'dmz', [v]);
+      const rm = b.add('remote', -1.9, 0);
+      b.link(rm, inet);
+      ext.push(rm);
+      b.need('재택 근무자는 DMZ의 VPN으로 접속합니다.');
+    }
+    b.zone('DMZ', 'dmz', dmz);
+
+    // 업무망: office under the firewall, business servers under the DMZ (two boxes, same network)
+    const work: string[] = [];
+    const farm: string[] = [];
+    const core = b.add('l3', 0, 4.3, '업무망 스위치');
+    b.link(fw, core, { reason: '방화벽의 업무망 인터페이스를 업무망 코어 스위치에 연결합니다.' });
+    const api = b.add('api', 3.0, 6.3);
+    b.chain(webs, [api]);
+    const db = b.add('db', 3.0, 7.3, o.dbHA ? 'DB (Primary)' : 'DB server');
+    b.link(api, db);
+    work.push(core);
+    farm.push(api, db);
+    if (o.dbHA) {
+      const sb = b.add('db', 4.2, 7.3, 'DB (Standby)');
+      b.link(db, sb);
+      farm.push(sb);
+      b.need('DB는 Primary-Standby로 이중화합니다.');
+    }
+    b.need('웹 서버는 API 서버를 호출하고, DB에는 API 서버만 접근합니다.');
+    const pcN = r.pick([1, 2]);
+    if (easy) {
+      const pcs = b.row('pc', pcN, 0, 5.3, (i) => `PC0${i + 1}`, 1.0);
+      b.chain([core], pcs, { protocol: 'Ethernet (Access 포트)', reason: '업무용 PC는 업무망 스위치에 연결됩니다.' });
+      work.push(...pcs);
+    } else {
+      const osw = b.add('l2', 0, 5.3, '사무실 스위치');
+      b.link(core, osw);
+      const pcs = b.row('pc', pcN, 0, 6.3, (i) => `PC0${i + 1}`, 1.0);
+      b.chain([osw], pcs);
+      work.push(osw, ...pcs);
+      if (hard || r.chance(0.7)) {
+        const file = b.add('file', 0.9, 4.3, 'File server');
+        b.link(core, file);
+        work.push(file);
+        b.need('업무망에는 사무실 PC와 File server를 둡니다.');
+      } else b.need('업무망에는 사무실 스위치와 PC를 둡니다.');
+    }
+    b.zone('업무망', 'internal', work);
+    b.zone('업무망 (서버)', 'internal', farm);
+
+    // 관리망 (left)
+    const pool = r.sample(['siem', 'backup', 'ad'] as const, easy ? 1 : hard ? r.pick([2, 3]) : r.pick([1, 2]));
+    const members = ['jump', ...pool];
+    const msw = b.add('l2', -1.7 - ((members.length - 1) / 2) * 1.05, 3, '관리망 스위치');
+    b.link(fw, msw, { reason: '방화벽의 관리망 인터페이스를 관리망 스위치에 연결합니다. 업무망·DMZ와 관리망 사이도 방화벽 정책으로만 오갑니다.' });
+    const label: Record<string, string> = { jump: 'Jump server', siem: 'SIEM', backup: 'Backup server', ad: 'DC01 (AD)' };
+    const mids = members.map((t, i) => b.add(t, -1.7 - (members.length - 1 - i) * 1.05, 4, label[t]));
+    b.chain([msw], mids);
+    const adm = b.add('admin', mids[0] ? b.nodes.find((n) => n.id === mids[0])!.x : -3, 5.2, '관리자 PC');
+    b.link(adm, mids[0]);
+    b.zone('관리망', 'mgmt', [msw, ...mids]);
+    b.need('서버 관리 접속은 관리망의 Jump server를 거쳐서만 합니다(관리자 PC → Jump server).');
+    if (pool.includes('siem')) b.need('방화벽·서버 로그는 관리망의 SIEM으로 모읍니다.');
+    if (pool.includes('backup')) b.need('백업 서버는 업무망이 아닌 관리망에 두어 백업 트래픽과 업무 트래픽을 분리합니다.');
+    if (pool.includes('ad')) b.need('도메인 컨트롤러 DC01(AD)은 관리망에 둡니다.');
+    b.zone('외부망', 'external', ext);
+
+    // Cloud VPC (far right)
+    if (o.cloud) {
+      const CX = 5.0;
+      const igw = b.add('igw', CX, 1);
+      b.link(inet, igw);
+      const clb = b.add('alb', CX, 2, 'CLB');
+      b.link(igw, clb);
+      const capi = b.add('api', CX, 3, 'API (클라우드)');
+      b.link(clb, capi);
+      const st = b.add('s3', CX, 4, 'Storage');
+      b.link(capi, st);
+      const vpcIds = [igw, clb, capi, st];
+      b.need('일부 API는 Cloud VPC에서 운영합니다. 인터넷 → IGW → CLB → API로 들어오고, API는 Storage에 파일을 저장합니다.');
+      if (!easy && r.chance(0.7)) {
+        const ci = b.add('cicd', CX + 1.2, 3, 'CI/CD');
+        b.link(ci, capi);
+        vpcIds.push(ci);
+        b.need('CI/CD 서버가 클라우드 API를 자동 배포합니다.');
+      }
+      b.zone('Cloud VPC', 'cloud', vpcIds);
+    }
+
+    return {
+      brief: '서비스(DMZ), 직원 업무(업무망), 운영 관리(관리망)를 분리한 구성도를 완성하세요.',
+      flowHint:
+        '구역마다 역할이 다릅니다. DMZ는 외부 공개(WAF·웹·VPN), 업무망은 직원 PC와 업무 서버(API·DB·파일), 관리망은 운영 도구(Jump server·SIEM·백업·DC)입니다. 각 구역은 자기 스위치로 모이고, 스위치는 방화벽의 서로 다른 인터페이스에 연결됩니다. 서버 관리는 반드시 Jump server를 거칩니다.',
+    };
+  },
+};
+
+export const SCENARIOS: Scenario[] = [web, dmz, vpn, lan, cloud, hybrid, segment, enterprise];
 
 export function getScenario(id: string): Scenario {
   return SCENARIOS.find((s) => s.id === id) ?? web;

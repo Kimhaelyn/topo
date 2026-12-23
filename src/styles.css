@@ -465,6 +465,7 @@ h1, h2, h4 {
 .sc-cloud { background: linear-gradient(140deg, #e07b00, #f6a640); }
 .sc-hybrid { background: linear-gradient(140deg, #0e9f6e, #34c796); }
 .sc-enterprise { background: linear-gradient(140deg, #334155, #64748b); }
+.sc-segment { background: linear-gradient(140deg, #0e7490, #22b8cf); }
 .sc-lan { background: linear-gradient(140deg, #4f46e5, #0ea5e9); }
 
 .sc-body { flex: 1; min-width: 0; }
@@ -711,6 +712,7 @@ h1, h2, h4 {
 .tone-public { --zc: #12a37a; --zb: color-mix(in srgb, #12a37a 8%, transparent); }
 .tone-private { --zc: #2f6bff; --zb: color-mix(in srgb, #2f6bff 7%, transparent); }
 .tone-branch { --zc: #7c3aed; --zb: color-mix(in srgb, #7c3aed 6%, transparent); }
+.tone-mgmt { --zc: #0e7490; --zb: color-mix(in srgb, #0e7490 7%, transparent); }
 .tone-onprem { --zc: #64708a; --zb: color-mix(in srgb, #64708a 6%, transparent); }
 
 /* edges */
@@ -1198,6 +1200,24 @@ details summary h4::after { content: ' ▾'; }
 }
 
 .att:last-child { border-bottom: 0; }
+.att-btn { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; text-align: left; font: inherit; }
+.att-btn:last-of-type { border-bottom: 0; }
+.att-btn:disabled { opacity: 1; }
+.att-btn > svg { color: var(--muted); flex: none; }
+.att-btn:active:not(:disabled) { background: var(--soft); }
+
+.replay-legend { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13.5px; font-weight: 650; padding: 2px 2px 4px; }
+.replay-legend .c.ok { color: var(--ok); }
+.replay-legend .c.bad { color: var(--bad); }
+.replay-legend .c.miss { color: var(--miss); }
+.replay-legend .small { margin-left: auto; font-weight: 500; }
+.replay-info { border-radius: 14px; padding: 10px 12px; background: var(--soft); border-left: 4px solid var(--muted); }
+.replay-info.ok { border-color: var(--ok); }
+.replay-info.bad { border-color: var(--bad); }
+.replay-info.miss { border-color: var(--miss); }
+.replay-info .ri-head { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.replay-info .ri-head span { color: var(--muted); font-size: 12.5px; font-weight: 650; flex: none; }
+.replay-info p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text); max-height: 6.2em; overflow: auto; }
 .att-body { flex: 1; min-width: 0; }
 .att-title { font-weight: 650; font-size: 14.5px; display: flex; align-items: center; gap: 6px; }
 

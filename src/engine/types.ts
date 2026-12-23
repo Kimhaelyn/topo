@@ -36,7 +36,7 @@ export interface ProblemEdge {
   reason: string;
 }
 
-export type ZoneTone = 'external' | 'dmz' | 'internal' | 'cloud' | 'public' | 'private' | 'branch' | 'onprem';
+export type ZoneTone = 'external' | 'dmz' | 'internal' | 'cloud' | 'public' | 'private' | 'branch' | 'onprem' | 'mgmt';
 
 export interface Zone {
   id: string;

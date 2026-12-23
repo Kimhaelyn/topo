@@ -114,6 +114,7 @@ export function PlayScreen({ initial, onExit }: Props) {
       return;
     }
     const r = grade(problem, edges);
+    const mine = edges.map((e) => edgeKey(e.a, e.b));
     setResult(r);
     setPhase('graded');
     setSelNode(null);
@@ -131,10 +132,12 @@ export function PlayScreen({ initial, onExit }: Props) {
         revealed: false,
         missingPairs: r.missing.map((e) => typePair(problem, e.a, e.b)),
         wrongPairs: r.wrong.map((e) => typePair(problem, e.a, e.b)),
+        firstEdges: mine,
+        lastEdges: mine,
       });
       setAttemptId(id);
     } else {
-      store.updateAttempt(attemptId, { bestScore: r.score, hints });
+      store.updateAttempt(attemptId, { bestScore: r.score, hints, lastEdges: mine });
     }
   };
 
@@ -143,7 +146,8 @@ export function PlayScreen({ initial, onExit }: Props) {
     setResult(r);
     setPhase('revealed');
     setSheet('result');
-    if (attemptId) store.updateAttempt(attemptId, { revealed: true, hints });
+    const mine = edges.map((e) => edgeKey(e.a, e.b));
+    if (attemptId) store.updateAttempt(attemptId, { revealed: true, hints, lastEdges: mine });
     else {
       const id = store.addAttempt({
         key: problem.key,
@@ -156,6 +160,8 @@ export function PlayScreen({ initial, onExit }: Props) {
         revealed: true,
         missingPairs: r.missing.map((e) => typePair(problem, e.a, e.b)),
         wrongPairs: r.wrong.map((e) => typePair(problem, e.a, e.b)),
+        firstEdges: mine,
+        lastEdges: mine,
       });
       setAttemptId(id);
     }
